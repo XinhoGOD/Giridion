@@ -1,0 +1,48 @@
+name: Gridiron data sync
+
+on:
+  workflow_dispatch:
+  schedule:
+    # GitHub Actions keeps the free Vercel Hobby project collecting intraday data.
+    # Staggered from Vercel's daily jobs and intentionally limited to hourly calls.
+    - cron: "7 * * * *"
+    - cron: "37 12 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gridiron-data-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Sync ESPN fantasy snapshots
+        if: github.event_name == 'workflow_dispatch' || github.event.schedule == '7 * * * *'
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: >-
+          curl --fail-with-body --silent --show-error --retry 2 --retry-delay 10
+          -H "Authorization: Bearer ${CRON_SECRET}"
+          https://giridion.vercel.app/api/sync/espn
+
+      - name: Sync MetaBet odds snapshots
+        if: github.event_name == 'workflow_dispatch' || github.event.schedule == '7 * * * *'
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: >-
+          curl --fail-with-body --silent --show-error --retry 2 --retry-delay 10
+          -H "Authorization: Bearer ${CRON_SECRET}"
+          https://giridion.vercel.app/api/sync/odds
+
+      - name: Refresh MetaBet catalog
+        if: github.event_name == 'workflow_dispatch' || github.event.schedule == '37 12 * * *'
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: >-
+          curl --fail-with-body --silent --show-error --retry 2 --retry-delay 10
+          -H "Authorization: Bearer ${CRON_SECRET}"
+          https://giridion.vercel.app/api/sync/metabet
