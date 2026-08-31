@@ -43,7 +43,7 @@ npm run worker -- metabet-catalog
 npm run worker -- metabet-odds
 ```
 
-Programa los jobs con Vercel Cron o un scheduler externo autenticado. La configuración incluida ejecuta ESPN y odds cada 15 minutos, y el catálogo MetaBet una vez al día: suficiente para registrar cambios sin golpear el límite de solicitudes. Odds consulta un solo calendario y como máximo 8 partidos por ciclo, con horizonte configurable de 14 días. El worker usa cache, backoff exponencial, jitter, timeouts y snapshots append-only. Los endpoints HTTP de sync aceptan `x-cron-secret` o `Authorization: Bearer <CRON_SECRET>`.
+Programa los jobs con Vercel Cron o un scheduler externo autenticado. En el plan Hobby la configuración incluida ejecuta ESPN, odds y catálogo una vez al día para cumplir la restricción de Vercel. Odds consulta un solo calendario y como máximo 8 partidos por ciclo, con horizonte configurable de 14 días. Para capturas intradía usa un scheduler externo o el worker local; los endpoints HTTP aceptan `x-cron-secret` o `Authorization: Bearer <CRON_SECRET>`.
 
 ## Uso de la aplicación
 
