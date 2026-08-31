@@ -1,0 +1,7 @@
+{
+  "crons": [
+    { "path": "/api/sync/espn", "schedule": "*/15 * * * *" },
+    { "path": "/api/sync/odds", "schedule": "*/15 * * * *" },
+    { "path": "/api/sync/metabet", "schedule": "17 4 * * *" }
+  ]
+}
