@@ -3,7 +3,14 @@
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { FantasyPoint, MarketPoint } from "@/lib/types";
 
-const tooltip = ({ active, payload, label }: any) => active && payload?.length ? <div className="tooltip"><strong>{label}</strong>{payload.map((item: any) => <div key={item.dataKey} style={{color:item.color}}>{item.name}: {item.value}</div>)}</div> : null;
+function formatCapturedAt(value: string) {
+  return new Date(value).toLocaleString("es-MX", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+const tooltip = ({ active, payload, label }: any) => {
+  if (!active || !payload?.length) return null;
+  const capturedAt = payload[0]?.payload?.capturedAt;
+  return <div className="tooltip"><strong>{capturedAt ? formatCapturedAt(capturedAt) : label}</strong>{payload.map((item: any) => <div key={item.dataKey} style={{color:item.color}}>{item.name}: {item.value}</div>)}</div>;
+};
 export function FantasyTrend({ history }: { history: FantasyPoint[] }) { const data = history.map((point) => ({ ...point, date: new Date(point.capturedAt).toLocaleDateString("es-MX", {day:"2-digit",month:"short"}) })); return <ResponsiveContainer width="100%" height="100%"><LineChart data={data}><CartesianGrid vertical={false}/><XAxis dataKey="date" interval={5}/><YAxis yAxisId="left" reversed domain={['dataMin - 5','dataMax + 5']}/><YAxis yAxisId="right" orientation="right" domain={['dataMin - 4','dataMax + 4']} hide/><Tooltip content={tooltip}/><Line yAxisId="left" type="monotone" dataKey="adp" name="ADP" stroke="#4ae176" strokeWidth={2} dot={false}/><Line yAxisId="right" type="monotone" dataKey="rank" name="Rank" stroke="#7aa8ff" strokeWidth={1.5} dot={false}/></LineChart></ResponsiveContainer>; }
 export function MarketStep({ markets }: { markets: MarketPoint[] }) { const data = markets.map((point) => ({ ...point, date: new Date(point.capturedAt).toLocaleTimeString("es-MX", {hour:"2-digit",minute:"2-digit"}) })); return <ResponsiveContainer width="100%" height="100%"><LineChart data={data}><CartesianGrid vertical={false}/><XAxis dataKey="date"/><YAxis domain={['dataMin - 1','dataMax + 1']}/><Tooltip content={tooltip}/><Line type="stepAfter" dataKey="line" name="Línea" stroke="#ef6b6b" strokeWidth={2} dot={{r:3,fill:'#ef6b6b'}}/><Line type="stepAfter" dataKey="implied" name="Prob. implícita" stroke="#f3c969" strokeWidth={1.5} dot={false}/></LineChart></ResponsiveContainer>; }
 export function MovementBars({ data, color = "#4ae176" }: { data: Array<{ label: string; count: number }>; color?: string }) { return <ResponsiveContainer width="100%" height="100%"><BarChart data={data}><CartesianGrid vertical={false}/><XAxis dataKey="label" interval="preserveStartEnd"/><YAxis allowDecimals={false}/><Tooltip content={tooltip}/><Bar dataKey="count" name="Observaciones" fill={color} radius={[2,2,0,0]}/></BarChart></ResponsiveContainer>; }
