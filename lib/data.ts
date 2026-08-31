@@ -1,5 +1,6 @@
 import { demoData } from "./demo-data";
 import { getSupabaseAdmin } from "./supabase-admin";
+import { getServerUserId } from "./supabase-server";
 import { fetchAllRows } from "./supabase-pagination";
 import type { DashboardData, FantasyPoint, MarketPoint, Player } from "./types";
 
@@ -9,7 +10,7 @@ const numberOr = (value: unknown, fallback = 0) => {
 };
 
 const metric = (values: Map<string, number>, name: string, fallback = 0) => numberOr(values.get(name), fallback);
-const dashboardCache = new Map<number, { expiresAt: number; data: DashboardData }>();
+const dashboardCache = new Map<string, { expiresAt: number; data: DashboardData }>();
 const CACHE_MS = 15_000;
 
 /** Load real player, fantasy, and sportsbook history without PostgREST truncation. */
@@ -17,14 +18,17 @@ export async function getDashboardData(limit = 100): Promise<DashboardData> {
   if (process.env.DATA_MODE !== "live") return demoData;
   const supabase = getSupabaseAdmin();
   if (!supabase) return demoData;
-  const cached = dashboardCache.get(limit);
+  const userId = await getServerUserId();
+  if (!userId) return demoData;
+  const cacheKey = `${userId}:${limit}`;
+  const cached = dashboardCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) return cached.data;
 
   try {
     const [players, links, tracked, fantasyRows, marketRows, runs] = await Promise.all([
       fetchAllRows<any>(supabase, "canonical_players", "id,full_name,position,team_name", (query) => query.eq("active", true)),
       fetchAllRows<any>(supabase, "player_source_ids", "canonical_player_id,source,source_player_id,match_status,match_confidence"),
-      fetchAllRows<any>(supabase, "tracked_players", "canonical_player_id,active"),
+      fetchAllRows<any>(supabase, "tracked_players", "canonical_player_id,active", (query) => query.eq("user_id", userId)),
       fetchAllRows<any>(supabase, "espn_observations", "canonical_player_id,espn_player_id,metric_name,metric_value,captured_at", (query) => query.order("captured_at", { ascending: true })),
       fetchAllRows<any>(supabase, "metabet_market_observations", "canonical_player_id,metabet_player_id,provider,market_title,side,line_value,price_american,price_decimal,implied_probability,captured_at", (query) => query.order("captured_at", { ascending: true })),
       fetchAllRows<any>(supabase, "poll_runs", "source,status,finished_at,records_seen,started_at", (query) => query.order("started_at", { ascending: false }).limit(20)),
@@ -64,7 +68,7 @@ export async function getDashboardData(limit = 100): Promise<DashboardData> {
     });
     const status = (source: string) => { const run = runs.find((item: any) => item.source === source) ?? runs.find((item: any) => item.source === "bootstrap" && source === "espn"); return { status: run?.status === "success" ? "healthy" : "warning", label: run?.status === "success" ? "Healthy" : "No data", lastRun: run?.finished_at ?? new Date(0).toISOString(), records: run?.records_seen ?? 0 } as const; };
     const result = { mode: "live" as const, updatedAt: new Date().toISOString(), players: mapped.slice(0, limit), sync: { espn: status("espn"), metabet: status("metabet"), worker: { status: "healthy" as const, label: "Live", lastRun: new Date().toISOString(), records: 0 } }, recentChanges: [] };
-    dashboardCache.set(limit, { expiresAt: Date.now() + CACHE_MS, data: result });
+    dashboardCache.set(cacheKey, { expiresAt: Date.now() + CACHE_MS, data: result });
     return result;
   } catch {
     return demoData;
